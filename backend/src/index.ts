@@ -1,12 +1,11 @@
+import 'dotenv/config';
 import express, { Request, Response } from "express";
 import cors from "cors";
-import dotenv from "dotenv";
 import { prisma, pool, checkDatabaseConnection } from "./config/database";
-
-dotenv.config();
+import { checkRedisConnection, closeRedis } from "./config/redis";
 
 const app = express();
-const port = process.env.PORT || 5000;
+const port = process.env.PORT || 5055;
 
 app.use(cors());
 app.use(express.json());
@@ -21,21 +20,17 @@ app.get("/", (_req: Request, res: Response) => {
 
 app.get("/health", async (_req: Request, res: Response) => {
   const dbConnected = await checkDatabaseConnection();
-  if (dbConnected) {
-    res.json({
-      status: "healthy",
-      database: "connected",
-      provider: "Neon Lakebase PostgreSQL",
-      branch: process.env.NEON_BRANCH || "production",
-      timestamp: new Date().toISOString(),
-    });
-  } else {
-    res.status(500).json({
-      status: "unhealthy",
-      database: "disconnected",
-      timestamp: new Date().toISOString(),
-    });
-  }
+  const redisConnected = await checkRedisConnection();
+
+  const isHealthy = dbConnected && redisConnected;
+  res.status(isHealthy ? 200 : 503).json({
+    status: isHealthy ? "healthy" : "degraded",
+    database: dbConnected ? "connected" : "disconnected",
+    cache: redisConnected ? "connected" : "disconnected",
+    provider: "Neon Lakebase PostgreSQL",
+    branch: process.env.NEON_BRANCH || "production",
+    timestamp: new Date().toISOString(),
+  });
 });
 
 app.get("/api/users", async (_req: Request, res: Response) => {
@@ -78,9 +73,10 @@ const server = app.listen(port, () => {
 const gracefulShutdown = async () => {
   console.log("Shutting down gracefully...");
   server.close(async () => {
+    await closeRedis();
     await prisma.$disconnect();
     await pool.end();
-    console.log("Database connections closed.");
+    console.log("Redis and database connections closed.");
     process.exit(0);
   });
 };
