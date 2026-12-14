@@ -1,46 +1,100 @@
-import { Octokit } from '@octokit/rest';
-import { cacheService } from './cacheService';
+import { Octokit, type RestEndpointMethodTypes } from '@octokit/rest';
+import { cacheService, CACHE_TTL } from './cacheService';
 
+export type GitHubProfile =
+  RestEndpointMethodTypes['users']['getAuthenticated']['response']['data'];
+
+export type GitHubRepo =
+  RestEndpointMethodTypes['repos']['listForAuthenticatedUser']['response']['data'][number];
+
+export type GitHubEvent =
+  RestEndpointMethodTypes['activity']['listEventsForAuthenticatedUser']['response']['data'][number];
+
+export type GitHubRateLimit =
+  RestEndpointMethodTypes['rateLimit']['get']['response']['data']['rate'];
+
+const REPO_LIMIT = 10;
+const EVENT_LIMIT = 30;
+
+/**
+ * Thin, cached wrapper around the GitHub REST API.
+ * Every read method follows the same rule:
+ *   check Redis → HIT: return → MISS: call GitHub → store with TTL → return.
+ */
 export class GitHubService {
-  private octokit: Octokit;
-  private username: string;
+  private readonly octokit: Octokit;
+  private readonly username: string;
 
   constructor(accessToken: string, username: string) {
-    this.username = username;
+    if (!accessToken?.trim()) {
+      throw new Error('GitHubService requires an access token');
+    }
+    if (!username?.trim()) {
+      throw new Error('GitHubService requires a username');
+    }
+
+    this.username = username.trim();
     this.octokit = new Octokit({ auth: accessToken, userAgent: 'DevPulse/1.0' });
   }
 
-  async getUserProfile() {
-    const key = cacheService.buildKey.userProfile(this.username);
-    const cached = await cacheService.get(key);
-    if (cached) { console.log(`[Cache HIT] ${key}`); return cached; }
-
-    console.log(`[Cache MISS] ${key}`);
-    const { data } = await this.octokit.rest.users.getAuthenticated();
-    await cacheService.set(key, data, 300);
-    return data;
+  /** Authenticated user's profile. Cached for 5 minutes. */
+  async getUserProfile(): Promise<GitHubProfile> {
+    return cacheService.getOrSet(
+      cacheService.buildKey.userProfile(this.username),
+      CACHE_TTL.profile,
+      async () => {
+        const { data } = await this.octokit.rest.users.getAuthenticated();
+        return data;
+      }
+    );
   }
 
-  async getUserRepos() {
-    const key = cacheService.buildKey.userRepos(this.username);
-    const cached = await cacheService.get(key);
-    if (cached) return cached;
-    const { data } = await this.octokit.rest.repos.listForAuthenticatedUser({ sort: 'pushed', per_page: 10, type: 'owner' });
-    await cacheService.set(key, data, 300);
-    return data;
+  /** Most recently pushed repos owned by the user. Cached for 5 minutes. */
+  async getUserRepos(): Promise<GitHubRepo[]> {
+    return cacheService.getOrSet(
+      cacheService.buildKey.userRepos(this.username),
+      CACHE_TTL.repos,
+      async () => {
+        const { data } = await this.octokit.rest.repos.listForAuthenticatedUser({
+          sort: 'pushed',
+          per_page: REPO_LIMIT,
+          type: 'owner',
+        });
+        return data;
+      }
+    );
   }
 
-  async getRecentActivity() {
-    const key = cacheService.buildKey.userActivity(this.username);
-    const cached = await cacheService.get(key);
-    if (cached) return cached;
-    const { data } = await this.octokit.rest.activity.listEventsForAuthenticatedUser({ username: this.username, per_page: 30 });
-    await cacheService.set(key, data, 180);
-    return data;
+  /**
+   * Latest events (pushes, PRs, issues, ...). Cached for 3 minutes.
+   * GitHub only exposes the last 90 days of events — snapshots must respect that.
+   */
+  async getRecentActivity(): Promise<GitHubEvent[]> {
+    return cacheService.getOrSet(
+      cacheService.buildKey.userActivity(this.username),
+      CACHE_TTL.activity,
+      async () => {
+        const { data } = await this.octokit.rest.activity.listEventsForAuthenticatedUser({
+          username: this.username,
+          per_page: EVENT_LIMIT,
+        });
+        return data;
+      }
+    );
   }
 
-  async getRateLimit() {
+  /** Live rate limit — never cached, it must always be current. */
+  async getRateLimit(): Promise<GitHubRateLimit> {
     const { data } = await this.octokit.rest.rateLimit.get();
-    return data.rate; // never cache this — always needs to be live
+    return data.rate;
+  }
+
+  /** Drop every cached GitHub value for this user (used by a refresh action). */
+  async invalidateCache(): Promise<void> {
+    await cacheService.invalidateMany([
+      cacheService.buildKey.userProfile(this.username),
+      cacheService.buildKey.userRepos(this.username),
+      cacheService.buildKey.userActivity(this.username),
+    ]);
   }
 }
