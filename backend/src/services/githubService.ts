@@ -89,12 +89,36 @@ export class GitHubService {
     return data.rate;
   }
 
+  /**
+   * Commits authored in the last 7 days, via the Search API.
+   * The events feed does not include commit counts, so this is the reliable way.
+   * Cached for 5 minutes.
+   */
+  async getWeeklyCommitCount(): Promise<number> {
+    const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+
+    return cacheService.getOrSet(
+      cacheService.buildKey.userCommits(this.username),
+      CACHE_TTL.repos,
+      async () => {
+        const { data } = await this.octokit.rest.search.commits({
+          q: `author:${this.username} author-date:>=${since}`,
+          per_page: 1,
+        });
+        return data.total_count;
+      }
+    );
+  }
+
   /** Drop every cached GitHub value for this user (used by a refresh action). */
   async invalidateCache(): Promise<void> {
     await cacheService.invalidateMany([
       cacheService.buildKey.userProfile(this.username),
       cacheService.buildKey.userRepos(this.username),
       cacheService.buildKey.userActivity(this.username),
+      cacheService.buildKey.userCommits(this.username),
     ]);
   }
 }

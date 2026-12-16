@@ -95,6 +95,7 @@ export const cacheService = {
     userProfile: (username: string) => `github:profile:${username}`,
     userRepos: (username: string) => `github:repos:${username}`,
     userActivity: (username: string) => `github:activity:${username}`,
+    userCommits: (username: string) => `github:commits:${username}`,
     dashboardStats: (username: string) => `github:stats:${username}`,
   },
 };
