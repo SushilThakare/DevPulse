@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { githubStart, githubCallback } from '../controllers/authController';
+import { githubStart, githubCallback, getMe } from '../controllers/authController';
+import { authenticate } from '../middleware/auth';
 
 const router = Router();
 
@@ -11,5 +12,8 @@ router.get('/github', githubStart);
 // in the GitHub OAuth App settings will work.
 router.get('/callback', githubCallback);
 router.get('/github/callback', githubCallback);
+
+// Current user profile for the frontend (JWT protected)
+router.get('/me', authenticate, getMe);
 
 export default router;

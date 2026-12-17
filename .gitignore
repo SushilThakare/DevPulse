@@ -17,6 +17,9 @@ build/
 coverage/
 */generated/prisma/
 
+# Redis snapshots
+*.rdb
+
 # Log files
 *.log
 npm-debug.log*

@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import express, { Request, Response } from "express";
 import cors from "cors";
-import { prisma, pool, checkDatabaseConnection } from "./config/database";
+import { checkDatabaseConnection } from "./config/database";
 import { checkRedisConnection } from "./config/redis";
 import authRoutes from "./routes/authRoutes";
 import dashboardRoutes from "./routes/dashboardRoutes";
@@ -10,28 +10,64 @@ import { errorHandler } from "./middleware/errorHandler";
 
 const app = express();
 
-app.use(cors());
+/**
+ * Only the frontend may call this API from a browser.
+ * Requests without an Origin header (curl, server-to-server, tests) are allowed.
+ */
+const allowedOrigins = [
+  process.env.FRONTEND_URL,
+  process.env.CLIENT_URL,
+  'http://localhost:3000',
+  'http://localhost:3001',
+  'http://127.0.0.1:3000',
+  'http://127.0.0.1:3001',
+].filter((origin): origin is string => Boolean(origin));
+
+app.use(
+  cors({
+    origin: (origin, callback) => callback(null, !origin || allowedOrigins.includes(origin)),
+  })
+);
 app.use(express.json());
+
+/** Describe the database currently in use without leaking credentials. */
+function databaseInfo(): { provider: string; branch: string | null } {
+  const url = process.env.DATABASE_URL ?? '';
+  let host = '';
+
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    // Ignore malformed URLs — /health should still answer.
+  }
+
+  const isNeon = host.endsWith('.neon.tech') || host.includes('neon');
+  return {
+    provider: isNeon ? 'Neon PostgreSQL' : 'PostgreSQL',
+    branch: isNeon ? process.env.NEON_BRANCH ?? 'production' : null,
+  };
+}
 
 app.get("/", (_req: Request, res: Response) => {
   res.json({
     name: "DevPulse API",
     status: "online",
-    neonBranch: process.env.NEON_BRANCH || "unknown",
+    docs: "/health",
   });
 });
 
 app.get("/health", async (_req: Request, res: Response) => {
   const dbConnected = await checkDatabaseConnection();
   const redisConnected = await checkRedisConnection();
+  const { provider, branch } = databaseInfo();
 
   const isHealthy = dbConnected && redisConnected;
   res.status(isHealthy ? 200 : 503).json({
     status: isHealthy ? "healthy" : "degraded",
     database: dbConnected ? "connected" : "disconnected",
     cache: redisConnected ? "connected" : "disconnected",
-    provider: "Neon Lakebase PostgreSQL",
-    branch: process.env.NEON_BRANCH || "production",
+    provider,
+    branch,
     timestamp: new Date().toISOString(),
   });
 });
@@ -40,37 +76,9 @@ app.use("/api/auth", authRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/reports", reportRoutes);
 
-app.get("/api/users", async (_req: Request, res: Response) => {
-  try {
-    const users = await prisma.user.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 10,
-    });
-    res.json({ success: true, count: users.length, users });
-  } catch (error) {
-    console.error("Failed to fetch users:", error);
-    res.status(500).json({ success: false, error: (error as Error).message });
-  }
-});
-
-app.post("/api/users", async (req: Request, res: Response) => {
-  try {
-    const { githubId, username, displayName, email, avatarUrl, accessToken } = req.body;
-    const user = await prisma.user.create({
-      data: {
-        githubId: githubId || `gh_${Date.now()}`,
-        username: username || `user_${Date.now()}`,
-        displayName: displayName || "Test User",
-        email: email || `user_${Date.now()}@example.com`,
-        avatarUrl: avatarUrl || "https://github.com/ghost.png",
-        accessToken: accessToken || "dummy_token",
-      },
-    });
-    res.status(201).json({ success: true, user });
-  } catch (error) {
-    console.error("Failed to create user:", error);
-    res.status(500).json({ success: false, error: (error as Error).message });
-  }
+// Unknown routes answer with JSON instead of Express's HTML 404 page.
+app.use((_req: Request, res: Response) => {
+  res.status(404).json({ success: false, error: "Not found" });
 });
 
 app.use(errorHandler);

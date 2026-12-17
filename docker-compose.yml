@@ -1,0 +1,94 @@
+name: devpulse
+
+services:
+  # --- Infrastructure -------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: devpulse
+      POSTGRES_USER: devpulse
+      POSTGRES_PASSWORD: devpulse
+    # 5433 on the host because another local project may already use 5432.
+    ports:
+      - '5433:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U devpulse -d devpulse']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # --- One-shot schema push ------------------------------------------------
+  # Uses the Dockerfile's "build" stage because it has the Prisma CLI.
+  migrate:
+    build:
+      context: ./backend
+      target: build
+    command: ['npx', 'prisma', 'db', 'push']
+    environment:
+      DATABASE_URL: postgresql://devpulse:devpulse@postgres:5432/devpulse
+      DATABASE_URL_UNPOOLED: postgresql://devpulse:devpulse@postgres:5432/devpulse
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # --- Application ----------------------------------------------------------
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    ports:
+      - '5055:5055'
+    env_file: ./backend/.env
+    environment:
+      NODE_ENV: production
+      PORT: 5055
+      # Override .env so the API talks to the containers, not Neon/external Redis.
+      DATABASE_URL: postgresql://devpulse:devpulse@postgres:5432/devpulse
+      REDIS_URL: redis://redis:6379
+      RUN_WORKER: 'false'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:5055/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    stop_grace_period: 20s
+
+  worker:
+    build: ./backend
+    restart: unless-stopped
+    command: ['node', 'dist/queues/reportWorker.js']
+    env_file: ./backend/.env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://devpulse:devpulse@postgres:5432/devpulse
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    stop_grace_period: 20s
+
+volumes:
+  pgdata:

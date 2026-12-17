@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { Worker } from 'bullmq';
 import { createRedisConnection } from '../config/redis';
-import { prisma } from '../config/database';
+import { prisma, pool } from '../config/database';
 import { aiService } from '../services/aiService';
 import { REPORT_QUEUE_NAME, type ReportJobData } from './reportQueue';
 
@@ -83,5 +83,38 @@ worker.on('failed', async (job, err) => {
     })
     .catch((dbErr) => console.error('[Worker] Could not mark report FAILED:', dbErr));
 });
+
+/** Stop accepting jobs, wait for the running one, then close Redis. */
+export async function closeWorker(): Promise<void> {
+  await worker.close().catch(() => undefined);
+  reportWorkerConnection.disconnect();
+}
+
+// Only wire OS signals when this file is the process entry point.
+// With RUN_WORKER=true the API process imports it and owns the shutdown.
+if (require.main === module) {
+  console.log('[Worker] Waiting for jobs...');
+
+  let shuttingDown = false;
+  const shutdown = async (signal: string): Promise<void> => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`[Worker] ${signal} received, finishing current job...`);
+
+    try {
+      await closeWorker();
+      await prisma.$disconnect();
+      await pool.end();
+      console.log('[Worker] Shut down cleanly.');
+      process.exit(0);
+    } catch (shutdownErr) {
+      console.error('[Worker] Error during shutdown:', shutdownErr);
+      process.exit(1);
+    }
+  };
+
+  process.on('SIGTERM', () => void shutdown('SIGTERM'));
+  process.on('SIGINT', () => void shutdown('SIGINT'));
+}
 
 export default worker;

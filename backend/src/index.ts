@@ -12,16 +12,14 @@ const server = app.listen(port, () => {
 
 // Optional: run the BullMQ worker inside the API process.
 // In development you can instead run `npm run worker:dev` in a second terminal.
-type ClosableWorker = { close: () => Promise<void> };
-let embeddedWorker: ClosableWorker | null = null;
+let closeEmbeddedWorker: (() => Promise<void>) | null = null;
 
 if (process.env.RUN_WORKER === 'true') {
   // Lazy require so the worker's Redis connection is only opened when needed.
   const workerModule = require('./queues/reportWorker') as {
-    default: ClosableWorker;
-    reportWorkerConnection?: { disconnect: () => void };
+    closeWorker: () => Promise<void>;
   };
-  embeddedWorker = workerModule.default;
+  closeEmbeddedWorker = workerModule.closeWorker;
   console.log('BullMQ report worker started in-process');
 }
 
@@ -32,9 +30,16 @@ const gracefulShutdown = async () => {
   shuttingDown = true;
   console.log('Shutting down gracefully...');
 
+  // Safety net: never hang forever on a stuck connection.
+  const forceExit = setTimeout(() => {
+    console.error('Shutdown timed out after 15s — forcing exit.');
+    process.exit(1);
+  }, 15_000);
+  forceExit.unref();
+
   server.close(async () => {
     try {
-      if (embeddedWorker) await embeddedWorker.close();
+      if (closeEmbeddedWorker) await closeEmbeddedWorker();
       await closeReportQueue();
       await closeRedis();
       await prisma.$disconnect();
@@ -46,9 +51,17 @@ const gracefulShutdown = async () => {
       process.exit(1);
     }
   });
+
+  // Stop accepting new connections immediately; idle keep-alive sockets
+  // would otherwise keep server.close() waiting.
+  server.closeIdleConnections?.();
 };
 
 process.on('SIGTERM', gracefulShutdown);
 process.on('SIGINT', gracefulShutdown);
+
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled promise rejection:', reason);
+});
 
 export default app;

@@ -12,7 +12,11 @@ node_modules/
 # Build / Output
 dist/
 build/
+coverage/
 /generated/prisma
+
+# Redis snapshots
+*.rdb
 
 # Logs
 logs/

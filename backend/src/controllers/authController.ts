@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { Request, Response } from 'express';
 import { prisma } from '../config/database';
+import type { AuthRequest } from '../middleware/auth';
 import jwt from 'jsonwebtoken';
 
 function frontendUrl(): string {
@@ -97,12 +98,42 @@ export const githubCallback = async (req: Request, res: Response): Promise<void>
     const jwtToken = jwt.sign(
       { id: user.id, username: user.username },
       process.env.JWT_SECRET as string,
-      { expiresIn: '30d' }
+      { expiresIn: (process.env.JWT_EXPIRES_IN || '30d') as jwt.SignOptions['expiresIn'] }
     );
 
     res.redirect(`${frontendUrl()}/auth/callback?token=${jwtToken}`);
   } catch (err) {
     console.error('OAuth error:', err);
     res.redirect(`${frontendUrl()}/login?error=oauth_failed`);
+  }
+};
+
+/**
+ * GET /api/auth/me — return the logged-in user's public profile.
+ * Requires `Authorization: Bearer <token>`. Never returns the GitHub access token.
+ */
+export const getMe = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: req.user!.id },
+      select: {
+        id: true,
+        username: true,
+        displayName: true,
+        email: true,
+        avatarUrl: true,
+        createdAt: true,
+      },
+    });
+
+    if (!user) {
+      res.status(404).json({ success: false, error: 'User not found' });
+      return;
+    }
+
+    res.json({ success: true, user });
+  } catch (err) {
+    console.error('Failed to load current user:', err);
+    res.status(500).json({ success: false, error: 'Failed to load current user' });
   }
 };
