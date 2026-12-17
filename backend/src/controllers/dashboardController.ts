@@ -6,32 +6,8 @@ import {
   type GitHubRepo,
   type GitHubRateLimit,
 } from '../services/githubService';
+import { computeUserStats } from '../services/statsService';
 import type { AuthRequest } from '../middleware/auth';
-
-/**
- * Helpers to turn GitHub event data into simple, useful numbers.
- */
-/** '2026-12-14' -> '2026-12-15' */
-function nextDay(day: string): string {
-  const d = new Date(`${day}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + 1);
-  return d.toISOString().slice(0, 10);
-}
-
-/** Longest run of consecutive days (each day = one push day). */
-function computeStreak(days: Set<string>): number {
-  const sorted = [...days].sort();
-  let best = 0;
-
-  for (let i = 0; i < sorted.length; ) {
-    let j = i;
-    while (j + 1 < sorted.length && nextDay(sorted[j]) === sorted[j + 1]) j++;
-    best = Math.max(best, j - i + 1);
-    i = j + 1;
-  }
-
-  return best;
-}
 
 function sendError(res: Response, err: unknown): void {
   // GitHub answers 401 when the stored access token is invalid/expired.
@@ -63,32 +39,16 @@ async function getServiceFor(req: AuthRequest): Promise<GitHubService> {
 export const getDashboardStats = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const github = await getServiceFor(req);
-
-    const [repos, activity, commits] = await Promise.all([
-      github.getUserRepos(),
-      github.getRecentActivity(),
-      github.getWeeklyCommitCount(),
-    ]);
-
-    const pushDays = new Set<string>();
-    for (const event of activity) {
-      if (event.type === 'PushEvent' && event.created_at) {
-        pushDays.add(event.created_at.slice(0, 10));
-      }
-    }
-
-    const totalPRs = activity.filter((e) => e.type === 'PullRequestEvent').length;
-    const totalIssues = activity.filter((e) => e.type === 'IssueEvent').length;
-    const totalStars = repos.reduce((sum, r) => sum + (r.stargazers_count ?? 0), 0);
+    const stats = await computeUserStats(github);
 
     res.json({
       success: true,
       stats: {
-        commits,
-        totalPRs,
-        totalIssues,
-        totalStars,
-        streakDays: computeStreak(pushDays),
+        commits: stats.commits,
+        totalPRs: stats.totalPRs,
+        totalIssues: stats.totalIssues,
+        totalStars: stats.totalStars,
+        streakDays: stats.streakDays,
       },
     });
   } catch (err) {

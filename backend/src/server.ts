@@ -5,6 +5,7 @@ import { prisma, pool, checkDatabaseConnection } from "./config/database";
 import { checkRedisConnection } from "./config/redis";
 import authRoutes from "./routes/authRoutes";
 import dashboardRoutes from "./routes/dashboardRoutes";
+import reportRoutes from "./routes/reportRoutes";
 import { errorHandler } from "./middleware/errorHandler";
 
 const app = express();
@@ -37,6 +38,7 @@ app.get("/health", async (_req: Request, res: Response) => {
 
 app.use("/api/auth", authRoutes);
 app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/reports", reportRoutes);
 
 app.get("/api/users", async (_req: Request, res: Response) => {
   try {

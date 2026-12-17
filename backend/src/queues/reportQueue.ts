@@ -24,3 +24,9 @@ export const reportQueue = new Queue<ReportJobData>(REPORT_QUEUE_NAME, {
     removeOnFail: 50,
   },
 });
+
+/** Close the queue and its Redis connection (used on graceful shutdown). */
+export async function closeReportQueue(): Promise<void> {
+  await reportQueue.close().catch(() => undefined);
+  reportQueueConnection.disconnect();
+}

@@ -71,8 +71,15 @@ export function createRedisConnection(role = 'bullmq'): Redis {
     connectionName: `devpulse:${role}`,
   });
 
+  let lastRoleErrorLogAt = 0;
   connection.on('error', (err) => {
-    console.error(`❌ Redis (${role}) error: ${err.message}`);
+    // Some errors (ECONNREFUSED AggregateError) have an empty message; fall back to the code.
+    const detail = err.message || (err as NodeJS.ErrnoException).code || 'connection error';
+    const now = Date.now();
+    if (now - lastRoleErrorLogAt >= 10_000) {
+      lastRoleErrorLogAt = now;
+      console.error(`❌ Redis (${role}) error: ${detail}`);
+    }
   });
 
   return connection;
