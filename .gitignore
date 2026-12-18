@@ -5,6 +5,7 @@ node_modules/
 .env
 .env.*
 !.env.example
+!.env.local.example
 *.env.local
 
 # Operating System Files
@@ -41,3 +42,5 @@ pnpm-debug.log*
 .claude/
 .windsurf/
 .neon
+
+.impeccable
