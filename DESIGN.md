@@ -134,6 +134,8 @@ A restrained dark palette: cool graphite neutrals carrying one warm amber signal
 
 Max content width 1180px with 20px mobile / 32px tablet / 40px desktop gutters. Login is a two-column asymmetric grid on desktop (content column + 380px session panel), stacking into one column on mobile with the primary action above the fold. The dashboard shell uses a 248px sticky sidebar on desktop that collapses into a stacked top header, horizontal nav and full-width content on mobile. Spacing rhythm is 4 / 8 / 16 / 24 / 40px, with 64px available for section separation; headings always carry more space above than below.
 
+The dashboard opens with an identity header (avatar, greeting, handle, current ISO week, sync status and Refresh control), then one full-width five-cell readout strip. Below it, a 12-column split at extra-large widths places the Recent activity log (8 columns) beside stacked Top repositories and GitHub API quota panels (4 columns); at smaller widths every panel stacks in that order. On mobile the readout strip wraps as 2 + 2 + 1 cells with the final cell spanning both columns.
+
 ## Elevation & Depth
 
 Flat by design: depth comes from tonal layers (Graphite → Bench Surface → Bench Raised) and 1px hairlines. No drop shadows, no glassmorphism, no glow.
@@ -156,6 +158,18 @@ Panels use 14px radii with a full 1px hairline border; controls use 12px radii; 
 
 **Inline Error** — Danger Surface panel with Danger Border hairline, small alert SVG, plain-language message in Ink, announced via live region. Never raw error codes.
 
+**Dashboard Readout Strip** — One flat Bench Surface panel split into five equal 1px-hairline cells (2 + 2 + 1 on mobile). Each cell pairs a tracked Geist Mono label, a tabular Geist Mono count (28–30px, medium, -0.04em), and a quiet sans caption naming the data window. Skeletons keep labels and captions in place while counts load.
+
+**Activity Log** — Hairline-divided rows inside a Bench Surface panel: 32px Bench Raised icon tile with an authored event SVG, sentence-case Geist text with the repository in Geist Mono, and a right-aligned relative timestamp in mono with the absolute time in `title`. Shows 10 events by default; a 44px "Show all" footer control expands the rest.
+
+**Repository Ledger** — Ranked list of five full-row external links with mono rank numbers (`01`–`05`), truncated repo name, language in mono, star count with an inline star icon, and an external-link mark. Rows are 56px minimum, highlight with Bench Raised, and carry inset focus outlines so clipping at panel corners never hides focus.
+
+**Quota Meter** — Reads remaining / limit in Geist Mono, a 1px-hairline rounded track filled by Hairline Strong with the remaining share (Bench Raised track), and a mono footer with the reset window. Under 15% remaining, the fill and "Low quota" label switch to Signal Amber. Exposes `role="progressbar"` with `aria-valuenow`, `aria-valuemax`, and a full `aria-valuetext`.
+
+**Reconnect Banner** — Full-width Danger Surface panel with Danger Border hairline, calm alert icon, and plain-language copy naming the rejected token; one Signal Amber "Reconnect GitHub" anchor with the GitHub mark is the only action. Affected panels fall back to a single quiet "Unavailable until you reconnect GitHub." line instead of duplicating retries.
+
+**Dashboard Panel States** — Every panel owns loading (skeleton with `aria-busy`), empty (icon tile, direct title, one actionable sentence), and error (inline alert icon, plain-language cause and recovery, one 44px "Try again" button). A visually hidden polite live region announces load completion and errors; the reconnect banner uses `role="alert"`.
+
 ## Do's and Don'ts
 
 ### Do:
@@ -170,6 +184,6 @@ Panels use 14px radii with a full 1px hairline border; controls use 12px radii; 
 
 - **Don't** use purple/blue linear gradients, glow, glassmorphism or colored halo shadows.
 - **Don't** use emoji icons; use inline SVG marks (including the GitHub mark).
-- **Don't** fake dashboard statistics, contribution heatmaps or mock screenshots before Day 17+.
+- **Don't** fake dashboard statistics, contribution heatmaps, sparklines, or mock screenshots; every number must come from the API and name its window.
 - **Don't** use a centered SaaS card on a gradient or marketing hero layout.
 - **Don't** build dark-mode toggles or Day 17+ features in this scope.

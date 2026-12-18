@@ -19,7 +19,8 @@ The backend must be running on `http://localhost:5055`.
 - `/login` — single "Continue with GitHub" action plus scope disclosure.
 - `/auth/callback` — receives the backend OAuth redirect, strips `?token=`,
   calls `GET /api/auth/me`, stores the session, then opens `/dashboard`.
-- `/dashboard` — protected minimal shell (placeholder until Days 17-20).
+- `/dashboard` — protected GitHub readout: weekly stats, recent activity,
+  top repositories, and API quota with loading, empty, error, and reconnect states.
 
 ## Scripts
 
