@@ -5,6 +5,11 @@ import type {
   DashboardRepo,
   DashboardStats,
 } from "@/lib/dashboard";
+import {
+  isReportStatus,
+  type GenerateReportResult,
+  type WeeklyReport,
+} from "@/lib/reports";
 import { useAuthStore, type User } from "@/store/authStore";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5055";
@@ -98,6 +103,84 @@ export async function fetchDashboardRateLimit(
     throw new Error("Failed to load GitHub rate limit");
   }
   return response.data.rateLimit;
+}
+
+export async function fetchReports(
+  signal?: AbortSignal
+): Promise<WeeklyReport[]> {
+  const response = await api.get<{
+    success: boolean;
+    count: number;
+    reports: WeeklyReport[];
+  }>("/api/reports", { params: { limit: 50 }, signal, timeout: 20_000 });
+  if (!response.data?.success || !Array.isArray(response.data.reports)) {
+    throw new Error("Failed to load reports");
+  }
+  return response.data.reports;
+}
+
+export async function fetchReportStatus(
+  reportId: string,
+  signal?: AbortSignal
+): Promise<WeeklyReport> {
+  const response = await api.get<{
+    success: boolean;
+    report: WeeklyReport;
+  }>(`/api/reports/status/${encodeURIComponent(reportId)}`, {
+    signal,
+    timeout: 20_000,
+  });
+  if (!response.data?.success || !response.data.report) {
+    throw new Error("Failed to load report status");
+  }
+  return response.data.report;
+}
+
+export async function requestReportGeneration(
+  weekNumber: number,
+  year: number,
+  signal?: AbortSignal
+): Promise<GenerateReportResult> {
+  const response = await api.post<{
+    success: boolean;
+    reportId?: string;
+    jobId?: string | null;
+    status?: string;
+    error?: string;
+  }>("/api/reports/generate", { weekNumber, year }, {
+    signal,
+    timeout: 30_000,
+    validateStatus: (status) =>
+      (status >= 200 && status < 300) || status === 409,
+  });
+
+  const body = response.data;
+  const status = isReportStatus(body?.status)
+    ? body.status
+    : response.status === 202
+      ? "PENDING"
+      : null;
+
+  if (!body || !body.reportId || !status) {
+    throw new Error("Failed to queue report");
+  }
+
+  if (response.status === 409) {
+    return { kind: "existing", reportId: body.reportId, status };
+  }
+
+  if (!body.success) {
+    throw new Error(body.error || "Failed to queue report");
+  }
+
+  return {
+    kind: "queued",
+    reportId: body.reportId,
+    status,
+    jobId: body.jobId ?? null,
+    weekNumber,
+    year,
+  };
 }
 
 export default api;

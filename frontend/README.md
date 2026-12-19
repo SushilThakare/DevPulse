@@ -21,6 +21,12 @@ The backend must be running on `http://localhost:5055`.
   calls `GET /api/auth/me`, stores the session, then opens `/dashboard`.
 - `/dashboard` — protected GitHub readout: weekly stats, recent activity,
   top repositories, and API quota with loading, empty, error, and reconnect states.
+- `/reports` — protected weekly report workspace: current ISO week Generate /
+  Regenerate control, queued/writing status polling, completed report reader
+  (summary, highlights, numbered next steps, AI-assigned score), and report
+  history switching. Shares the reconnect and low/exhausted quota banners with
+  the dashboard; polling pauses after a bounded wait or repeated failures and
+  resumes when you refresh.
 
 ## Scripts
 

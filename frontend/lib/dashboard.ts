@@ -55,6 +55,25 @@ export interface IsoWeek {
   year: number;
 }
 
+export type RateLimitLevel = "ok" | "low" | "exhausted";
+
+export const LOW_QUOTA_RATIO = 0.15;
+
+export function getRateLimitLevel(
+  rateLimit: DashboardRateLimit | null | undefined
+): RateLimitLevel | null {
+  if (!rateLimit) return null;
+  const limit = Number.isFinite(rateLimit.limit)
+    ? Math.max(0, rateLimit.limit)
+    : 0;
+  if (limit <= 0) return null;
+  const remaining = Number.isFinite(rateLimit.remaining)
+    ? Math.min(Math.max(0, rateLimit.remaining), limit)
+    : 0;
+  if (remaining <= 0) return "exhausted";
+  return remaining / limit <= LOW_QUOTA_RATIO ? "low" : "ok";
+}
+
 const ACTIVITY_META: Record<
   string,
   { verb: string; icon: ActivityIconName }

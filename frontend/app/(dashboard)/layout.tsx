@@ -2,14 +2,18 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { BrandMark } from "@/components/BrandMark";
 import { FullPageStatus } from "@/components/FullPageStatus";
 import { LogoutIcon } from "@/components/Icons";
 import { useAuthStore } from "@/store/authStore";
 
-const FUTURE_NAV = ["Activity", "Reports"] as const;
+const FUTURE_NAV = ["Activity"] as const;
+
+function isActivePath(pathname: string, href: string): boolean {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
 
 export default function DashboardLayout({
   children,
@@ -17,6 +21,7 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const hasHydrated = useAuthStore((state) => state.hasHydrated);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const user = useAuthStore((state) => state.user);
@@ -84,12 +89,22 @@ export default function DashboardLayout({
         >
           <Link
             href="/dashboard"
-            aria-current="page"
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-raised px-2 text-sm font-medium text-foreground md:justify-start md:gap-2.5 md:px-3"
+            aria-current={
+              isActivePath(pathname, "/dashboard") ? "page" : undefined
+            }
+            className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-2 text-sm font-medium transition-colors duration-150 md:justify-start md:gap-2.5 md:px-3 ${
+              isActivePath(pathname, "/dashboard")
+                ? "bg-raised text-foreground"
+                : "text-muted hover:bg-raised hover:text-foreground"
+            }`}
           >
             <span
               aria-hidden="true"
-              className="size-1.5 shrink-0 rounded-full bg-accent"
+              className={`size-1.5 shrink-0 rounded-full ${
+                isActivePath(pathname, "/dashboard")
+                  ? "bg-accent"
+                  : "bg-transparent"
+              }`}
             />
             Dashboard
           </Link>
@@ -101,6 +116,10 @@ export default function DashboardLayout({
               aria-label={`${label} (coming soon)`}
               className="inline-flex min-h-11 cursor-default items-center justify-center gap-1.5 px-1 text-sm text-muted md:justify-start md:gap-2 md:px-3"
             >
+              <span
+                aria-hidden="true"
+                className="hidden size-1.5 shrink-0 rounded-full bg-transparent md:block"
+              />
               {label}
               <span
                 aria-hidden="true"
@@ -111,6 +130,26 @@ export default function DashboardLayout({
               </span>
             </span>
           ))}
+
+          <Link
+            href="/reports"
+            aria-current={isActivePath(pathname, "/reports") ? "page" : undefined}
+            className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-2 text-sm font-medium transition-colors duration-150 md:justify-start md:gap-2.5 md:px-3 ${
+              isActivePath(pathname, "/reports")
+                ? "bg-raised text-foreground"
+                : "text-muted hover:bg-raised hover:text-foreground"
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`size-1.5 shrink-0 rounded-full ${
+                isActivePath(pathname, "/reports")
+                  ? "bg-accent"
+                  : "bg-transparent"
+              }`}
+            />
+            Reports
+          </Link>
         </nav>
 
         <div className="mt-auto hidden border-t border-line p-4 md:block">

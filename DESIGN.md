@@ -136,6 +136,8 @@ Max content width 1180px with 20px mobile / 32px tablet / 40px desktop gutters. 
 
 The dashboard opens with an identity header (avatar, greeting, handle, current ISO week, sync status and Refresh control), then one full-width five-cell readout strip. Below it, a 12-column split at extra-large widths places the Recent activity log (8 columns) beside stacked Top repositories and GitHub API quota panels (4 columns); at smaller widths every panel stacks in that order. On mobile the readout strip wraps as 2 + 2 + 1 cells with the final cell spanning both columns.
 
+The `/reports` desk opens with a compact page header ("Weekly reports", product-truth description, sync status and Refresh), then a full-width This week control strip. Below it, a 12-column split at large widths places the 8-column report reader visually on the right and the 4-column history ledger on the left; DOM order keeps the reader first so mobile stacks the strip, reader and numbered history in that order.
+
 ## Elevation & Depth
 
 Flat by design: depth comes from tonal layers (Graphite → Bench Surface → Bench Raised) and 1px hairlines. No drop shadows, no glassmorphism, no glow.
@@ -150,7 +152,7 @@ Panels use 14px radii with a full 1px hairline border; controls use 12px radii; 
 
 **Panel** — Flat Bench Surface rectangle, 1px hairline border, 14px radius, 24px padding (20px mobile). Used for the login sequence, callback status and session card. Never nested.
 
-**Navigation** — Sidebar/top nav rows 44px minimum height. Active item uses Bench Raised fill, Ink text and a 6px amber dot. Disabled future items (Activity, Reports) are non-focusable spans with `aria-disabled="true"` and a mono "Soon" tag — no dead links.
+**Navigation** — Sidebar/top nav rows 44px minimum height. Active item uses Bench Raised fill, Ink text and a 6px amber dot; Dashboard and Reports links mark the current section with `aria-current="page"` by pathname. Disabled future items (Activity) are non-focusable spans with `aria-disabled="true"` and a mono "Soon / Coming soon" tag — no dead links.
 
 **Status Dot** — 6-8px filled dot (amber for active/working, muted for idle) paired with a mono status label.
 
@@ -166,9 +168,17 @@ Panels use 14px radii with a full 1px hairline border; controls use 12px radii; 
 
 **Quota Meter** — Reads remaining / limit in Geist Mono, a 1px-hairline rounded track filled by Hairline Strong with the remaining share (Bench Raised track), and a mono footer with the reset window. Under 15% remaining, the fill and "Low quota" label switch to Signal Amber. Exposes `role="progressbar"` with `aria-valuenow`, `aria-valuemax`, and a full `aria-valuetext`.
 
-**Reconnect Banner** — Full-width Danger Surface panel with Danger Border hairline, calm alert icon, and plain-language copy naming the rejected token; one Signal Amber "Reconnect GitHub" anchor with the GitHub mark is the only action. Affected panels fall back to a single quiet "Unavailable until you reconnect GitHub." line instead of duplicating retries.
+**Reconnect Banner** — Shared full-width Danger Surface panel on `/dashboard` and `/reports` with Danger Border hairline, calm alert icon, and plain-language copy naming the rejected token; one Signal Amber "Reconnect GitHub" anchor with the GitHub mark is the only action. Affected panels fall back to a single quiet "Unavailable until you reconnect GitHub." line instead of duplicating retries, and reports suppress duplicate inline reconnect copy.
 
-**Dashboard Panel States** — Every panel owns loading (skeleton with `aria-busy`), empty (icon tile, direct title, one actionable sentence), and error (inline alert icon, plain-language cause and recovery, one 44px "Try again" button). A visually hidden polite live region announces load completion and errors; the reconnect banner uses `role="alert"`.
+**Rate Limit Banner** — Shared `/dashboard` and `/reports` banner driven by the real GitHub quota endpoint. At 15% or less remaining it is a Bench Surface panel with hairline-strong border, raised Gauge icon tile, Signal Amber "Low quota" state chip, mono `remaining of limit`, reset window and recovery guidance (`role="status"`). At zero remaining it switches to Danger Surface with an alert icon, "GitHub API quota exhausted", reset window and failure guidance (`role="alert"`). It never disables report generation; it states the quota risk once.
+
+**This Week Strip** — Reports primitive with report icon tile, week and year, mono status badge, one plain-language state sentence, and one action: Signal Amber "Generate report", outlined "Regenerate" for a completed report, Amber "Try again" for a failed current week, or a disabled busy control ("Checking…", "Starting…", "Queued…", "Writing…"). It owns the current ISO week even while an older report is being read.
+
+**Report Reader** — Flat Bench Surface panel with 68ch reading measure. Completed reports show summary, a framed mono "AI-assigned score" out of 100, Highlights bullets, Next steps numbered `01`, `02`…, and a generated timestamp; empty sections are omitted rather than invented. Queued and processing states show the authored dot-matrix PulseStrip and quiet status copy with no fabricated percentages. Failed and initial-load states use calm inline error/empty bodies.
+
+**Report History Ledger** — Hairline-divided ordered list of reports newest week first. Each 64px row is a real button with mono `W51` tile, week/year, status badge, mono score for completed reports and a selected amber dot or chevron; selected rows use Bench Raised. Selecting a week swaps the reader without changing the current-week strip.
+
+**Dashboard & Reports Panel States** — Every panel owns loading (skeleton with `aria-busy`), empty (icon tile, direct title, one actionable sentence), and error (inline alert icon, plain-language cause and recovery, one 44px "Try again" button). A visually hidden polite live region announces load completion, report transitions (queued, writing, ready, failed) and errors; reconnect and exhausted-quota banners use `role="alert"`.
 
 ## Do's and Don'ts
 
@@ -184,6 +194,6 @@ Panels use 14px radii with a full 1px hairline border; controls use 12px radii; 
 
 - **Don't** use purple/blue linear gradients, glow, glassmorphism or colored halo shadows.
 - **Don't** use emoji icons; use inline SVG marks (including the GitHub mark).
-- **Don't** fake dashboard statistics, contribution heatmaps, sparklines, or mock screenshots; every number must come from the API and name its window.
+- **Don't** fake dashboard statistics, contribution heatmaps, report percentages, sparklines, or mock screenshots; every number and report field must come from the API and name its window.
 - **Don't** use a centered SaaS card on a gradient or marketing hero layout.
-- **Don't** build dark-mode toggles or Day 17+ features in this scope.
+- **Don't** build dark-mode toggles or Day 21+ surfaces such as an activity heatmap in this scope.
