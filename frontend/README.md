@@ -27,6 +27,14 @@ The backend must be running on `http://localhost:5055`.
   history switching. Shares the reconnect and low/exhausted quota banners with
   the dashboard; polling pauses after a bounded wait or repeated failures and
   resumes when you refresh.
+- Unmatched URLs render `app/not-found.tsx`; route errors are caught by
+  `app/(dashboard)/error.tsx` inside the app shell, `app/error.tsx` at the root,
+  and `app/global-error.tsx` as the last-resort document. Each fallback offers
+  "Try again" without exposing raw errors.
+
+All dashboard and report views use the live API; the frontend ships no mock
+data. Data-loading states use skeleton bars that preserve panel layout, and
+the Benchlight theme is dark-first.
 
 ## Scripts
 

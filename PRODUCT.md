@@ -24,11 +24,12 @@ Used in a browser on desktop or mobile. The backend API runs on http://localhost
 
 ## Capabilities and Constraints
 
-- Day 15-16 scope only: Next.js frontend, Zustand auth store, Axios API client, OAuth callback page, login page, auth guard + minimal app shell, dashboard placeholder.
+- Built through Day 21: Next.js frontend, Zustand auth store, Axios API client, GitHub OAuth callback/error pages, protected dashboard and reports workspace, background report polling, shared reconnect/quota banners, skeleton loading states, route error boundaries and a styled 404.
 - One login action: "Continue with GitHub" via {API}/api/auth/github. Scopes requested by the backend: read:user and repo.
 - Backend redirects to http://localhost:3000/auth/callback?token=<JWT>; errors redirect to /login?error=no_code|access_denied|oauth_failed.
 - GET /api/auth/me returns { success, user: { id, username, displayName, email, avatarUrl, createdAt } }.
-- Dashboard data features (stats, heatmap, activity feed, streaks, reports) are Days 17-20 and explicitly out of scope for this build.
+- Dashboard stats, activity, repositories, API quota and weekly reports read from the real backend API; no mock data ships in the frontend.
+- The visual system is dark-first (Benchlight); a separate light theme toggle is out of scope.
 - No backend changes.
 
 ## Brand Commitments
@@ -37,7 +38,7 @@ Name: DevPulse. Voice: calm, precise, honest. No fake screenshots, no mock dashb
 
 ## Evidence on Hand
 
-No product screenshots or marketing assets exist. The only real content is the backend auth contract and the user's GitHub profile returned by /api/auth/me. The live demo will later use the signed-in user's real GitHub data.
+No marketing screenshots are committed to the repo. Real content comes from the backend auth contract, the signed-in user's GitHub profile, live dashboard endpoints and saved weekly reports. The live demo will use the signed-in user's real GitHub data.
 
 ## Product Principles
 

@@ -180,6 +180,8 @@ Panels use 14px radii with a full 1px hairline border; controls use 12px radii; 
 
 **Dashboard & Reports Panel States** — Every panel owns loading (skeleton with `aria-busy`), empty (icon tile, direct title, one actionable sentence), and error (inline alert icon, plain-language cause and recovery, one 44px "Try again" button). A visually hidden polite live region announces load completion, report transitions (queued, writing, ready, failed) and errors; reconnect and exhausted-quota banners use `role="alert"`.
 
+**Route Error Boundaries & 404** — `app/error.tsx`, `app/(dashboard)/error.tsx`, and `app/global-error.tsx` share one flat Bench Surface recovery panel (50ch max copy): raised danger icon tile, mono context label, plain heading, honest recovery sentence, one Signal Amber "Try again" action wired to Next's `retry()`, and an optional quiet anchor back to sign in or home. The dashboard boundary keeps the shell and navigation mounted; the global boundary renders its own dark document and imports the design tokens. Unmatched URLs use `app/not-found.tsx`: the same panel grammar with a mono "404 · Not found" label and one "Back to dashboard" link. Boundaries log to the console only and never expose stack traces, raw errors or codes.
+
 ## Do's and Don'ts
 
 ### Do:
@@ -189,6 +191,7 @@ Panels use 14px radii with a full 1px hairline border; controls use 12px radii; 
 - **Do** set scopes, handles, timestamps and labels in Geist Mono.
 - **Do** keep every interactive touch target at least 44px tall.
 - **Do** write calm, specific error copy that names the recovery.
+- **Do** keep loading states as skeleton bars that preserve panel labels and layout; only inline refresh controls and status dots animate.
 
 ### Don't:
 
@@ -196,4 +199,4 @@ Panels use 14px radii with a full 1px hairline border; controls use 12px radii; 
 - **Don't** use emoji icons; use inline SVG marks (including the GitHub mark).
 - **Don't** fake dashboard statistics, contribution heatmaps, report percentages, sparklines, or mock screenshots; every number and report field must come from the API and name its window.
 - **Don't** use a centered SaaS card on a gradient or marketing hero layout.
-- **Don't** build dark-mode toggles or Day 21+ surfaces such as an activity heatmap in this scope.
+- **Don't** introduce a light theme or surfaces outside the roadmap, such as an activity heatmap; Benchlight is dark-first.

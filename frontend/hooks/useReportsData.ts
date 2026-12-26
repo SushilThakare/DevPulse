@@ -19,15 +19,14 @@ import {
   getReportStatusLabel,
   isReportInProgress,
   sortReportsNewest,
+  type PollPauseReason,
   type ReportStatus,
   type WeeklyReport,
 } from "@/lib/reports";
 
-const POLL_INTERVAL_MS = 2_000;
-const POLL_MAX_ATTEMPTS = 45;
+const POLL_INTERVAL_MS = 500;
+const POLL_MAX_ATTEMPTS = 180;
 const POLL_MAX_FAILURES = 3;
-
-import type { PollPauseReason } from "@/lib/reports";
 
 export type { PollPauseReason };
 
@@ -95,7 +94,6 @@ export function useReportsData() {
   const [pollPaused, setPollPaused] = useState(false);
   const [pollPauseReason, setPollPauseReason] =
     useState<PollPauseReason | null>(null);
-  const [pollError, setPollError] = useState<DashboardError | null>(null);
   const [pollEpoch, setPollEpoch] = useState(0);
 
   const [announcement, setAnnouncement] =
@@ -208,7 +206,6 @@ export function useReportsData() {
     pollFailuresRef.current = 0;
     setPollPaused(false);
     setPollPauseReason(null);
-    setPollError(null);
     setActionFailure(null);
     setPollEpoch((value) => value + 1);
     setAnnouncement("Refreshing reports.");
@@ -263,7 +260,6 @@ export function useReportsData() {
         pollFailuresRef.current = 0;
         setPollPaused(false);
         setPollPauseReason(null);
-        setPollError(null);
 
         if (result.kind === "existing") {
           setAnnouncement(
@@ -317,7 +313,6 @@ export function useReportsData() {
       if (pollable.length === 0) {
         setPollPaused(true);
         setPollPauseReason("timeout");
-        setPollError(null);
         setAnnouncement(
           "Report generation is still running in the background. Refresh to check again."
         );
@@ -335,12 +330,12 @@ export function useReportsData() {
         if (cancelled || controller.signal.aborted) return;
 
         const updated: WeeklyReport[] = [];
-        let lastError: DashboardError | null = null;
+        let hadFailure = false;
         for (const result of settled) {
           if (result.status === "fulfilled") {
             updated.push(result.value);
           } else {
-            lastError = classifyDashboardError(result.reason);
+            hadFailure = true;
           }
         }
 
@@ -372,25 +367,23 @@ export function useReportsData() {
           });
 
           if (nextAnnouncement) setAnnouncement(nextAnnouncement);
-        } else if (lastError) {
+        } else if (hadFailure) {
           pollFailuresRef.current += 1;
           if (pollFailuresRef.current >= POLL_MAX_FAILURES) {
             setPollPaused(true);
             setPollPauseReason("error");
-            setPollError(lastError);
             setAnnouncement(
               "Couldn't check report progress. Check your connection, then refresh."
             );
             stop = true;
           }
         }
-      } catch (error) {
+      } catch {
         if (cancelled || controller.signal.aborted) return;
         pollFailuresRef.current += 1;
         if (pollFailuresRef.current >= POLL_MAX_FAILURES) {
           setPollPaused(true);
           setPollPauseReason("error");
-          setPollError(classifyDashboardError(error));
           setAnnouncement(
             "Couldn't check report progress. Check your connection, then refresh."
           );
@@ -446,7 +439,6 @@ export function useReportsData() {
     currentActionError,
     pollPaused,
     pollPauseReason,
-    pollError,
     announcement,
     selectReport,
     refreshAll,

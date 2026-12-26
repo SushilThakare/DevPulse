@@ -8,7 +8,8 @@ import { PulseStrip } from "@/components/PulseStrip";
 import { fetchCurrentUser } from "@/lib/api";
 import { useAuthStore, type User } from "@/store/authStore";
 
-// Placeholder while /api/auth/me is in flight; replaced by the real profile.
+// Minimal interim session user while /api/auth/me is in flight; replaced by
+// the verified GitHub profile before the dashboard opens.
 const PENDING_USER: User = {
   id: "",
   username: "",

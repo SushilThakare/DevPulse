@@ -9,8 +9,6 @@ import { FullPageStatus } from "@/components/FullPageStatus";
 import { LogoutIcon } from "@/components/Icons";
 import { useAuthStore } from "@/store/authStore";
 
-const FUTURE_NAV = ["Activity"] as const;
-
 function isActivePath(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
@@ -85,7 +83,7 @@ export default function DashboardLayout({
 
         <nav
           aria-label="Primary"
-          className="grid grid-cols-3 gap-1 border-t border-line px-4 py-2 md:flex md:flex-col md:items-stretch md:gap-1 md:border-t-0 md:px-3 md:py-2"
+          className="grid grid-cols-2 gap-1 border-t border-line px-4 py-2 md:flex md:flex-col md:items-stretch md:gap-1 md:border-t-0 md:px-3 md:py-2"
         >
           <Link
             href="/dashboard"
@@ -108,28 +106,6 @@ export default function DashboardLayout({
             />
             Dashboard
           </Link>
-
-          {FUTURE_NAV.map((label) => (
-            <span
-              key={label}
-              aria-disabled="true"
-              aria-label={`${label} (coming soon)`}
-              className="inline-flex min-h-11 cursor-default items-center justify-center gap-1.5 px-1 text-sm text-muted md:justify-start md:gap-2 md:px-3"
-            >
-              <span
-                aria-hidden="true"
-                className="hidden size-1.5 shrink-0 rounded-full bg-transparent md:block"
-              />
-              {label}
-              <span
-                aria-hidden="true"
-                className="rounded-md border border-line px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] text-muted"
-              >
-                <span className="md:hidden">Soon</span>
-                <span className="hidden md:inline">Coming soon</span>
-              </span>
-            </span>
-          ))}
 
           <Link
             href="/reports"
